@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PulmoScan · Pneumonia Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --teal-deep: #0F4C5C;
+        --teal-soft: #5DA9B5;
+        --bg: #F2F7F7;
+        --surface: #FFFFFF;
+        --ink: #16282C;
+        --muted: #6B8086;
+        --green: #2A9D8F;
+        --coral: #E76F51;
+        --border: #DCE8E9;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+        font-family: 'Inter', sans-serif;
+        background: var(--bg);
+        background-image:
+            radial-gradient(circle at 15% 20%, rgba(93,169,181,0.10) 0%, transparent 45%),
+            radial-gradient(circle at 85% 80%, rgba(15,76,92,0.07) 0%, transparent 45%);
+        color: var(--ink);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 16px;
+    }
+
+    .app {
+        width: 100%;
+        max-width: 1040px;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 28px;
+    }
+
+    @media (max-width: 860px) {
+        .app { grid-template-columns: 1fr; }
+    }
+
+    .header {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 4px;
+    }
+    .logo-mark {
+        width: 44px; height: 44px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--teal-deep), var(--teal-soft));
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+    }
+    .logo-mark svg { width: 24px; height: 24px; stroke: #fff; }
+    .header h1 {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+    .header p {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 2px;
+    }
+
+    .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 28px;
+        box-shadow: 0 8px 30px rgba(15,76,92,0.06);
+    }
+
+    .eyebrow {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--teal-soft);
+        margin-bottom: 6px;
+    }
+    .panel h2 {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 20px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    .panel .desc {
+        font-size: 13.5px;
+        color: var(--muted);
+        margin-bottom: 22px;
+        line-height: 1.5;
+    }
+
+    .dropzone {
+        position: relative;
+        border: 2px dashed var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.2s, background 0.2s;
+        background: #FAFDFD;
+        overflow: hidden;
+    }
+    .dropzone.dragover, .dropzone:hover {
+        border-color: var(--teal-soft);
+        background: #F0FAFB;
+    }
+    .dropzone.has-image { padding: 0; border-style: solid; }
+
+    .dz-empty-state svg {
+        width: 40px; height: 40px;
+        stroke: var(--teal-soft);
+        margin-bottom: 10px;
+    }
+    .dz-empty-state .title {
+        font-weight: 600;
+        font-size: 14.5px;
+        margin-bottom: 4px;
+    }
+    .dz-empty-state .sub {
+        font-size: 12.5px;
+        color: var(--muted);
+    }
+
+    .image-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4/3;
+        background: #0a1517;
+        border-radius: 14px;
+        overflow: hidden;
+    }
+    .image-wrap img {
+        width: 100%; height: 100%;
+        object-fit: contain;
+        display: block;
+    }
+
+    .scan-line {
+        position: absolute;
+        left: 0; right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, #5DEAD1, transparent);
+        box-shadow: 0 0 16px 2px rgba(93,234,209,0.7);
+        top: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .scanning .scan-line {
+        opacity: 1;
+        animation: scanmove 1.6s ease-in-out infinite;
+    }
+    @keyframes scanmove {
+        0%   { top: 2%; }
+        50%  { top: 96%; }
+        100% { top: 2%; }
+    }
+    .scan-overlay {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, rgba(15,76,92,0.0) 0%, rgba(15,76,92,0.18) 100%);
+        opacity: 0;
+        transition: opacity 0.3s;
+    }
+    .scanning .scan-overlay { opacity: 1; }
+
+    .change-btn {
+        position: absolute;
+        bottom: 10px; right: 10px;
+        background: rgba(255,255,255,0.92);
+        border: none;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        color: var(--teal-deep);
+    }
+
+    #fileInput { display: none; }
+
+    .predict-btn {
+        width: 100%;
+        margin-top: 18px;
+        padding: 13px;
+        border: none;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--teal-deep), var(--teal-soft));
+        color: #fff;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+        box-shadow: 0 6px 16px rgba(15,76,92,0.18);
+    }
+    .predict-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15,76,92,0.24); }
+    .predict-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+
+    .result {
+        margin-top: 18px;
+        border-radius: 14px;
+        padding: 16px 18px;
+        display: none;
+        align-items: center;
+        gap: 14px;
+    }
+    .result.show { display: flex; }
+    .result.normal { background: #EAF7F4; border: 1px solid #BFE6DD; }
+    .result.pneumonia { background: #FDEEEA; border: 1px solid #F6CDBF; }
+
+    .result-icon {
+        width: 38px; height: 38px;
+        border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+    }
+    .result.normal .result-icon { background: var(--green); }
+    .result.pneumonia .result-icon { background: var(--coral); }
+    .result-icon svg { width: 20px; height: 20px; stroke: #fff; }
+
+    .result-text .label {
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700;
+        font-size: 15.5px;
+    }
+    .result.normal .label { color: #1F7A6E; }
+    .result.pneumonia .label { color: #C1502E; }
+
+    .result-text .conf {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-top: 2px;
+    }
+
+    .history-panel { display: flex; flex-direction: column; }
+    .history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 4px;
+        overflow-y: auto;
+        max-height: 460px;
+        padding-right: 4px;
+    }
+    .history-empty {
+        text-align: center;
+        padding: 40px 10px;
+        color: var(--muted);
+        font-size: 13px;
+    }
+    .history-empty svg {
+        width: 32px; height: 32px;
+        stroke: var(--border);
+        margin-bottom: 10px;
+    }
+
+    .history-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #FAFDFD;
+        animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+        from { opacity: 0; transform: translateY(-6px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .history-thumb {
+        width: 44px; height: 44px;
+        border-radius: 8px;
+        object-fit: cover;
+        flex-shrink: 0;
+        background: #0a1517;
+    }
+    .history-info { flex: 1; min-width: 0; }
+    .history-label {
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .history-dot {
+        width: 7px; height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    .history-label.normal-dot .history-dot { background: var(--green); }
+    .history-label.pneumonia-dot .history-dot { background: var(--coral); }
+    .history-meta {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 1px;
+    }
+    .history-clear {
+        font-size: 12px;
+        color: var(--muted);
+        background: none;
+        border: none;
+        cursor: pointer;
+        text-decoration: underline;
+        align-self: flex-start;
+        margin-top: 14px;
+        padding: 0;
+    }
+    .history-clear:hover { color: var(--coral); }
+
+    .loading-text {
+        font-size: 12.5px;
+        color: var(--teal-soft);
+        font-weight: 600;
+        margin-top: 10px;
+        text-align: center;
+        display: none;
+    }
+    .loading-text.show { display: block; }
+
+    .footnote {
+        grid-column: 1 / -1;
+        text-align: center;
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 6px;
+    }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+    <div class="header">
+        <div class="logo-mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 4v6a6 6 0 0 0 12 0V4"/>
+                <path d="M6 4h4M14 4h4"/>
+                <path d="M18 10v4a2 2 0 1 1-4 0v-1"/>
+            </svg>
+        </div>
+        <div>
+            <h1>PulmoScan</h1>
+            <p>CNN-based chest X-ray screening assistant</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="eyebrow">Upload &amp; Analyze</div>
+        <h2>Chest X-Ray Screening</h2>
+        <p class="desc">Upload a chest X-ray image. The model will screen it for visual patterns associated with pneumonia.</p>
+
+        <div class="dropzone" id="dropzone">
+            <div class="dz-empty-state" id="emptyState">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <path d="M17 8l-5-5-5 5"/>
+                    <path d="M12 3v12"/>
+                </svg>
+                <div class="title">Drop X-ray image here</div>
+                <div class="sub">or click to browse · JPG / PNG</div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <button class="predict-btn" id="predictBtn" disabled>Analyze Image</button>
+        <div class="loading-text" id="loadingText">Scanning image for patterns…</div>
+
+        <div class="result" id="result">
+            <div class="result-icon" id="resultIcon"></div>
+            <div class="result-text">
+                <div class="label" id="resultLabel"></div>
+                <div class="conf" id="resultConf"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel history-panel">
+        <div class="eyebrow">Session Log</div>
+        <h2>Recent Scans</h2>
+        <p class="desc">Your last analyses, most recent first. Cleared when you close this tab.</p>
+
+        <div class="history-list" id="historyList">
+            <div class="history-empty" id="historyEmpty">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 7v5l3 3"/>
+                </svg>
+                <div>No scans yet — results will appear here</div>
+            </div>
+        </div>
+        <button class="history-clear" id="clearHistory" style="display:none;">Clear history</button>
+    </div>
+
+    <div class="footnote">For educational/demo purposes only — not a medical diagnostic tool.</div>
+
+</div>
+
+<script>
+    const dropzone   = document.getElementById('dropzone');
+    const fileInput  = document.getElementById('fileInput');
+    const emptyState = document.getElementById('emptyState');
+    const predictBtn = document.getElementById('predictBtn');
+    const resultBox  = document.getElementById('result');
+    const resultIcon = document.getElementById('resultIcon');
+    const resultLabel= document.getElementById('resultLabel');
+    const resultConf = document.getElementById('resultConf');
+    const loadingText= document.getElementById('loadingText');
+    const historyList = document.getElementById('historyList');
+    const historyEmpty = document.getElementById('historyEmpty');
+    const clearHistoryBtn = document.getElementById('clearHistory');
+
+    let selectedFile = null;
+    let imageWrap = null;
+
+    const ICONS = {
+        normal: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+        pneumonia: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L14.7 3.86a2 2 0 0 0-3.4 0Z"/></svg>`
+    };
+
+    dropzone.addEventListener('click', (e) => {
+        if (e.target.closest('.change-btn') || !imageWrap) fileInput.click();
+    });
+
+    ['dragover','dragenter'].forEach(evt =>
+        dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('dragover'); })
+    );
+    ['dragleave','drop'].forEach(evt =>
+        dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('dragover'); })
+    );
+    dropzone.addEventListener('drop', e => {
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => {
+        if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+        if (!file.type.startsWith('image/')) return;
+        selectedFile = file;
+
+        emptyState.style.display = 'none';
+        dropzone.classList.add('has-image');
+
+        if (!imageWrap) {
+            imageWrap = document.createElement('div');
+            imageWrap.className = 'image-wrap';
+            imageWrap.innerHTML = `
+                <img id="previewImg" src="" alt="X-ray preview">
+                <div class="scan-overlay"></div>
+                <div class="scan-line"></div>
+                <button class="change-btn">Change image</button>
+            `;
+            dropzone.appendChild(imageWrap);
+        }
+        document.getElementById('previewImg').src = URL.createObjectURL(file);
+
+        predictBtn.disabled = false;
+        resultBox.classList.remove('show');
+    }
+
+    predictBtn.addEventListener('click', async () => {
+        if (!selectedFile) return;
+
+        predictBtn.disabled = true;
+        loadingText.classList.add('show');
+        resultBox.classList.remove('show');
+        imageWrap.classList.add('scanning');
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const res = await fetch('/predict', { method: 'POST', body: formData });
+            const data = await res.json();
+
+            if (data.error) {
+                resultBox.className = 'result show pneumonia';
+                resultIcon.innerHTML = ICONS.pneumonia;
+                resultLabel.textContent = 'Invalid image';
+                resultConf.textContent = data.error;
+            } else {
+                showResult(data.label, data.confidence);
+                addHistoryItem(document.getElementById('previewImg').src, data.label, data.confidence);
+            }
+        } catch (err) {
+            alert('Could not connect to server: ' + err);
+        }
+
+        imageWrap.classList.remove('scanning');
+        loadingText.classList.remove('show');
+        predictBtn.disabled = false;
+    });
+
+    function showResult(label, confidence) {
+        const isNormal = label === 'NORMAL';
+        resultBox.className = 'result show ' + (isNormal ? 'normal' : 'pneumonia');
+        resultIcon.innerHTML = isNormal ? ICONS.normal : ICONS.pneumonia;
+        resultLabel.textContent = isNormal ? 'No signs of pneumonia detected' : 'Pneumonia patterns detected';
+        resultConf.textContent = `Model confidence: ${confidence}%`;
+    }
+
+    function addHistoryItem(imgSrc, label, confidence) {
+        historyEmpty.style.display = 'none';
+        clearHistoryBtn.style.display = 'block';
+
+        const isNormal = label === 'NORMAL';
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `
+            <img class="history-thumb" src="${imgSrc}" alt="">
+            <div class="history-info">
+                <div class="history-label ${isNormal ? 'normal-dot' : 'pneumonia-dot'}">
+                    <span class="history-dot"></span>
+                    ${isNormal ? 'Normal' : 'Pneumonia'}
+                </div>
+                <div class="history-meta">${confidence}% confidence · ${time}</div>
+            </div>
+        `;
+        historyList.insertBefore(item, historyList.firstChild);
+    }
+
+    clearHistoryBtn.addEventListener('click', () => {
+        document.querySelectorAll('.history-item').forEach(el => el.remove());
+        historyEmpty.style.display = 'block';
+        clearHistoryBtn.style.display = 'none';
+    });
+</script>
+
+</body>
+</html>
